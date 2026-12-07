@@ -392,18 +392,18 @@ function logout() { ['at', 'exp', 'rt', 'verifier', 'scope'].forEach(LS.del); st
 
 /* ---------------- Spotify: cosa sta suonando ---------------- */
 // Richieste a Spotify con parsimonia: tra una richiesta e l'altra il tempo lo calcola la pagina da sola.
-// - canzone in corso: ogni 5 s (e subito quando dovrebbe finire)
-// - niente in riproduzione: ogni 10 s
+// - canzone in corso: ogni 15 s (e subito quando dovrebbe finire)
+// - niente in riproduzione: ogni 30 s, dopo 10 minuti ogni 60 s
 // - scheda in background: nessuna richiesta
 // - errore o limite superato: attesa che raddoppia fino a 5 minuti
-let pollBackoff = 0, polling = false;
+let pollBackoff = 0, polling = false, idleSince = performance.now();
 function scheduleNext() {
   if (pollTimer) clearTimeout(pollTimer);
   if (mode !== 'spotify' || document.hidden) { pollTimer = null; return; }
   let ms;
   if (pollBackoff) ms = pollBackoff;
-  else if (state.id && state.playing) { const left = state.dur - nowMs(); ms = Math.max(1000, Math.min(5000, left + 600)); }
-  else ms = 10000;
+  else if (state.id && state.playing) { const left = state.dur - nowMs(); ms = Math.max(1500, Math.min(15000, left + 800)); }
+  else ms = (performance.now() - idleSince > 600000) ? 60000 : 30000;
   pollTimer = setTimeout(poll, ms);
 }
 function startPoll() { stopPoll(); pollBackoff = 0; poll(); }
@@ -422,7 +422,18 @@ async function poll() {
     if (r.status === 204) { idle('Spotify says nothing is playing on this account (private session? different account?)'); return; }
     if (r.status === 401) { LS.del('at'); return; }
     if (r.status === 403) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} idle('Spotify error 403' + (m ? ' (' + m + ')' : '') + ': add your Spotify email under User Management in your app on developer.spotify.com, then log out and log in again'); return; }
-    if (r.status === 429) { const ra = +(r.headers.get('Retry-After') || 0); pollBackoff = Math.min(300000, Math.max(ra * 1000, pollBackoff ? pollBackoff * 2 : 15000)); idle('Spotify says: too many requests. Waiting ' + Math.round(pollBackoff / 1000) + ' s before trying again'); return; }
+    if (r.status === 429) {
+      let reason = ''; try { reason = (await r.json()).error.reason || ''; } catch (e) {}
+      if (reason === 'QUOTA_EXCEEDED') {
+        // quota giornaliera dell'account sviluppatore finita: inutile insistere, riprova ogni ora
+        pollBackoff = 3600000;
+        idle('Spotify daily quota used up for this developer account. It resets within about 24 h; the page will check again every hour.');
+      } else {
+        pollBackoff = Math.min(300000, pollBackoff ? pollBackoff * 2 : 15000);
+        idle('Spotify says: too many requests. Waiting ' + Math.round(pollBackoff / 1000) + ' s before trying again');
+      }
+      return;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const it = j.item;
@@ -653,7 +664,7 @@ function clockFrame() {
   lastClock = t; $('#clockT').textContent = t;
   $('#clockD').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
-function setIdle(on) { document.body.classList.toggle('idle', on); if (on) { lastClock = ''; showTrans(''); } }
+function setIdle(on) { if (on && !document.body.classList.contains('idle')) idleSince = performance.now(); document.body.classList.toggle('idle', on); if (on) { lastClock = ''; showTrans(''); } }
 
 /* ---------------- rendering ---------------- */
 const SMALL = new Set(('a an the i im i\'m to of and or in on at my me you your it its is be we he she they so but for with from up out no not if this that '+
@@ -886,7 +897,7 @@ async function spCmd(method, path) {
     if (r.status === 404) { status('No active device: open Spotify and play something', true); return false; }
     if (!r.ok) { status('Command failed (' + r.status + ')'); return false; }
   } catch (e) { status('Command failed'); return false; }
-  setTimeout(poll, 700);
+  setTimeout(poll, 900);
   return true;
 }
 function togglePlay() {
