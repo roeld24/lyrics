@@ -71,8 +71,8 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 <div id="meta"><div id="metaTxt"></div><div id="bar"><div id="barFill"></div></div></div>
 
 <div id="ctrl">
-  <button id="bMinus" title="Testo in anticipo (-0,1 s)">−</button>
-  <button id="bPlus" title="Testo in ritardo (+0,1 s)">+</button>
+  <button id="bMinus" title="Testo più tardi (-0,1 s)">−</button>
+  <button id="bPlus" title="Testo più presto (+0,1 s)">+</button>
   <button id="bStyle" title="Cambia animazione">Stile</button>
   <button id="bFull" title="Schermo intero">⛶</button>
   <button id="bSetup" title="Impostazioni">⚙</button>
@@ -95,7 +95,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
     <input id="dTitle" placeholder="Titolo">
   </div>
   <button id="btnDemo" class="ghost">Avvia (fai partire la canzone nello stesso momento)</button>
-  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + / − = sposta il testo di 0,1 s, S = stile.</p>
+  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + = testo più presto, − = più tardi (0,1 s), S = stile.</p>
 
   <p id="setupMsg" class="hint"></p>
   <button id="btnClose" class="link">Chiudi</button>
@@ -121,7 +121,7 @@ let state = { id: null, title: '', artist: '', artist0: '', album: '', dur: 0, p
 let lyrics = [];
 let lineIdx = -2;
 let style = STYLES[0];
-let offset = +(LS.get('offset') || 0);
+let offset = LS.get('offset2') !== null ? +LS.get('offset2') : 300;
 let reqId = 0;
 let pollTimer = null;
 
@@ -207,14 +207,16 @@ async function getToken() {
 function logout() { ['at', 'exp', 'rt', 'verifier'].forEach(LS.del); stopPoll(); mode = null; showSetup('Disconnesso.'); }
 
 /* ---------------- Spotify: cosa sta suonando ---------------- */
-function startPoll() { stopPoll(); poll(); pollTimer = setInterval(poll, 1500); }
+function startPoll() { stopPoll(); poll(); pollTimer = setInterval(poll, 1000); }
 function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
 
 async function poll() {
   try {
     const t = await getToken();
     if (!t) { stopPoll(); showSetup('Accedi a Spotify per iniziare.'); return; }
+    const t0 = performance.now();
     const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + t } });
+    const rtt = performance.now() - t0;
     if (r.status === 204) { idle('Niente in riproduzione su Spotify'); return; }
     if (r.status === 401) { LS.del('at'); return; }
     if (r.status === 403) { status('Spotify rifiuta l\'accesso: aggiungi la tua email in User Management nel Dashboard', true); return; }
@@ -224,9 +226,12 @@ async function poll() {
     const it = j.item;
     if (!it || j.currently_playing_type !== 'track') { idle('Niente in riproduzione (o non è una canzone)'); return; }
 
-    const p = j.progress_ms || 0;
+    // posizione stimata "adesso": progress + metà del tempo di andata/ritorno
+    const p = (j.progress_ms || 0) + (j.is_playing ? rtt / 2 : 0);
     const changed = it.id !== state.id;
-    if (changed || state.playing !== j.is_playing || Math.abs(nowMs() - p) > 700) setPos(p);
+    const drift = p - nowMs();
+    if (changed || state.playing !== j.is_playing || Math.abs(drift) > 1500) setPos(p);   // salto/seek: riallinea subito
+    else if (Math.abs(drift) > 120) { state.pos += drift * 0.5; }                          // piccolo scarto: correggi dolcemente
     state.playing = j.is_playing;
 
     if (changed) {
@@ -309,7 +314,7 @@ async function newSong() {
 function fillWords(el, text, spanMs) {
   el.innerHTML = '';
   const words = text.split(/\s+/).filter(Boolean);
-  const step = words.length ? Math.min(350, Math.max(35, (spanMs * 0.6) / words.length)) : 0;
+  const step = words.length ? Math.min(110, Math.max(25, (spanMs * 0.3) / words.length)) : 0;
   words.forEach((w, k) => {
     const s = document.createElement('span');
     s.className = 'w';
@@ -370,7 +375,7 @@ function toggleFull() {
   if (!d.fullscreenElement) (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement);
   else (d.exitFullscreen || d.webkitExitFullscreen).call(d);
 }
-function nudge(ms) { offset += ms; LS.set('offset', String(offset)); lineIdx = -2; status('Sincronia testo: ' + (offset > 0 ? '+' : '') + (offset / 1000).toFixed(1) + ' s'); }
+function nudge(ms) { offset += ms; LS.set('offset2', String(offset)); lineIdx = -2; status('Anticipo testo: ' + (offset / 1000).toFixed(1) + ' s'); }
 function nextStyle() { style = STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]; lineIdx = -2; status('Stile: ' + style.slice(2)); }
 
 /* ---------------- eventi ---------------- */
