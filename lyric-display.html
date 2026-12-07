@@ -155,6 +155,7 @@ body.idle #clock{display:flex}
 body.idle #kin,body.idle #stage{visibility:hidden}
 #clockT{font:800 clamp(80px,22vmin,300px)/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.03em;color:var(--txt);
   text-shadow:var(--tshadow-big);font-variant-numeric:tabular-nums}
+#clockI{margin-top:3vmin;max-width:80vw;text-align:center;font:500 clamp(11px,1.8vmin,15px)/1.4 "Helvetica Neue",Arial,sans-serif;color:var(--txt);opacity:.45}
 #clockD{margin-top:2vmin;font:400 clamp(14px,3vmin,34px)/1.2 Georgia,"Times New Roman",serif;font-style:italic;color:var(--txt);opacity:.55;text-transform:lowercase}
 /* ---------- traduzione ---------- */
 #trans{position:fixed;z-index:2;left:8vw;right:8vw;bottom:calc(12vh + env(safe-area-inset-bottom));text-align:center;pointer-events:none;
@@ -191,7 +192,7 @@ body.future #spk .rod.h{background:linear-gradient(180deg,#050505,color-mix(in s
 #metaTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bar{height:2px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
 #barFill{height:100%;width:0;background:var(--accent);opacity:.7}
-#status{position:fixed;top:calc(2vh + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:13px;color:var(--dim);transition:opacity .5s}
+#status{z-index:9;padding:0 12vw;position:fixed;top:calc(2vh + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:13px;color:var(--dim);transition:opacity .5s}
 
 /* controlli (compaiono al tocco) */
 #ctrl{position:fixed;top:calc(2vh + env(safe-area-inset-top));right:2vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;pointer-events:none}
@@ -226,7 +227,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 </div>
 <div id="spkDisc"></div>
 <div id="kin"></div>
-<div id="clock"><div id="clockT">--:--</div><div id="clockD"></div></div>
+<div id="clock"><div id="clockT">--:--</div><div id="clockD"></div><div id="clockI"></div></div>
 <div id="trans"></div>
 <div id="spk" aria-hidden="true">
   <div class="frame"></div>
@@ -390,24 +391,42 @@ async function getToken() {
 function logout() { ['at', 'exp', 'rt', 'verifier', 'scope'].forEach(LS.del); stopPoll(); mode = null; showSetup('Logged out.'); }
 
 /* ---------------- Spotify: cosa sta suonando ---------------- */
-function startPoll() { stopPoll(); poll(); pollTimer = setInterval(poll, 1000); }
-function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+// Richieste a Spotify con parsimonia: tra una richiesta e l'altra il tempo lo calcola la pagina da sola.
+// - canzone in corso: ogni 5 s (e subito quando dovrebbe finire)
+// - niente in riproduzione: ogni 10 s
+// - scheda in background: nessuna richiesta
+// - errore o limite superato: attesa che raddoppia fino a 5 minuti
+let pollBackoff = 0, polling = false;
+function scheduleNext() {
+  if (pollTimer) clearTimeout(pollTimer);
+  if (mode !== 'spotify' || document.hidden) { pollTimer = null; return; }
+  let ms;
+  if (pollBackoff) ms = pollBackoff;
+  else if (state.id && state.playing) { const left = state.dur - nowMs(); ms = Math.max(1000, Math.min(5000, left + 600)); }
+  else ms = 10000;
+  pollTimer = setTimeout(poll, ms);
+}
+function startPoll() { stopPoll(); pollBackoff = 0; poll(); }
+function stopPoll() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'spotify') { pollBackoff = 0; poll(); } });
 
 async function poll() {
+  if (polling) return;
+  polling = true;
   try {
     const t = await getToken();
     if (!t) { stopPoll(); showSetup('Log in with Spotify to start.'); return; }
     const t0 = performance.now();
     const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + t } });
     const rtt = performance.now() - t0;
-    if (r.status === 204) { idle('Nothing playing on Spotify'); return; }
+    if (r.status === 204) { idle('Spotify says nothing is playing on this account (private session? different account?)'); return; }
     if (r.status === 401) { LS.del('at'); return; }
-    if (r.status === 403) { status('Spotify denied access: add your email under User Management in the Dashboard', true); return; }
-    if (r.status === 429) return;
+    if (r.status === 403) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} idle('Spotify error 403' + (m ? ' (' + m + ')' : '') + ': add your Spotify email under User Management in your app on developer.spotify.com, then log out and log in again'); return; }
+    if (r.status === 429) { const ra = +(r.headers.get('Retry-After') || 0); pollBackoff = Math.min(300000, Math.max(ra * 1000, pollBackoff ? pollBackoff * 2 : 15000)); idle('Spotify says: too many requests. Waiting ' + Math.round(pollBackoff / 1000) + ' s before trying again'); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const it = j.item;
-    if (!it || j.currently_playing_type !== 'track') { idle('Nothing playing (or not a song)'); return; }
+    if (!it || j.currently_playing_type !== 'track') { idle(j.currently_playing_type === 'episode' ? 'A podcast is playing: lyrics only work with songs' : 'Playing, but Spotify sent no song info (type: ' + j.currently_playing_type + ')'); return; }
     setIdle(false);
 
     // posizione stimata "adesso": progress + metà del tempo di andata/ritorno
@@ -428,10 +447,14 @@ async function poll() {
       state.art = it.album && it.album.images && it.album.images.length ? it.album.images[it.album.images.length > 1 ? 1 : 0].url : '';
       newSong();
     }
-  } catch (e) { status('Error: ' + e.message); }
+    pollBackoff = 0;
+  } catch (e) {
+    pollBackoff = Math.min(300000, pollBackoff ? pollBackoff * 2 : 15000);
+    idle('Cannot reach Spotify (' + e.message + '). Probably too many requests or a blocker: retrying in ' + Math.round(pollBackoff / 1000) + ' s');
+  } finally { polling = false; scheduleNext(); }
 }
 function idle(t) {
-  setIdle(true);
+  setIdle(true); $('#clockI').textContent = t;
   if (state.id !== null) { state.id = null; lyrics = []; lineIdx = -2; renderIntro(''); }
   state.playing = false;
   $('#metaTxt').textContent = t;
@@ -863,7 +886,7 @@ async function spCmd(method, path) {
     if (r.status === 404) { status('No active device: open Spotify and play something', true); return false; }
     if (!r.ok) { status('Command failed (' + r.status + ')'); return false; }
   } catch (e) { status('Command failed'); return false; }
-  setTimeout(poll, 350); setTimeout(poll, 1200);
+  setTimeout(poll, 700);
   return true;
 }
 function togglePlay() {
