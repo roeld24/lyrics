@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#000000">
 <title>Lyric Display</title>
 <style>
-:root{--fg:#f4f1ea;--dim:rgba(244,241,234,.28)}
-body{--accent:var(--accent-song,#ffd84d)}
+:root{--fg:#f4f1ea;--dim:rgba(244,241,234,.28);--txt:#f4f1ea;--glow:#9b6bff}
+body{--accent:var(--glow)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#000;color:var(--fg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 
@@ -37,11 +37,9 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:"Helvetica Neu
 
 /* ---------- tema cinetico: parole sparse, inclinate, verticali o ad arco; i versi vecchi restano come fantasmi ---------- */
 #kin{position:fixed;inset:0;display:none;overflow:hidden;font-size:clamp(26px,6.5vw,104px)}
-body.kinetic{background:#000}
 body.kinetic #kin{display:block}
 body.kinetic #stage{display:none}
-body.kinetic{--accent:#9b6bff}
-.kline{position:absolute;left:50%;top:50%;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:800;color:#f4f1ea;
+.kline{position:absolute;left:50%;top:50%;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:800;color:var(--txt);
   line-height:.95;letter-spacing:-.015em;transition:opacity 1.1s ease,filter 1.1s ease,scale 1.1s ease}
 .kline.old{opacity:.15;filter:blur(2.5px);scale:.97}
 .kline.gone{opacity:0}
@@ -52,46 +50,28 @@ body.kinetic{--accent:#9b6bff}
   transition:opacity .35s ease-out,filter .45s ease-out,transform .5s cubic-bezier(.2,.8,.2,1),text-shadow .6s}
 .krow .kw:last-child{margin-right:0}
 .kw.on{opacity:1;filter:none;transform:none;
-  text-shadow:0 0 6px rgba(221,200,255,.9),0 0 24px rgba(150,90,255,.7),0 0 60px rgba(124,58,237,.45)}
+  text-shadow:0 0 6px color-mix(in srgb,var(--glow) 70%,white),0 0 24px color-mix(in srgb,var(--glow) 75%,transparent),0 0 60px color-mix(in srgb,var(--glow) 45%,transparent)}
 .kline.arc{width:0;height:0;font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:0;font-size:.72em}
 .arc .kw{display:contents}
-.kc{position:absolute;left:-.29em;top:0;width:.58em;text-align:center;transform-origin:50% var(--R);
+.kc{position:absolute;left:-.29em;top:0;width:.58em;text-align:center;transform-origin:50% var(--R);transform:var(--rot);
   opacity:0;filter:blur(8px);transition:opacity .3s ease-out,filter .4s ease-out,text-shadow .6s}
-.arc .kw.on .kc{opacity:1;filter:none;text-shadow:0 0 6px rgba(221,200,255,.9),0 0 24px rgba(150,90,255,.7)}
+.arc .kw.on .kc{opacity:1;filter:none;text-shadow:0 0 6px color-mix(in srgb,var(--glow) 70%,white),0 0 24px color-mix(in srgb,var(--glow) 75%,transparent),0 0 60px color-mix(in srgb,var(--glow) 45%,transparent)}
 
-/* ---------- tema karaoke viola: verso grigio, ogni parola si accende quando viene cantata ---------- */
-body.karaoke{background:#000}
-body.karaoke #prev{visibility:hidden}
-body.karaoke .w{animation:none!important;opacity:1;color:rgba(255,255,255,.17);
-  transition:color .18s ease-out,text-shadow .35s ease-out,transform .25s ease-out}
-body.karaoke .w.on{color:#fff;transform:translateY(-.02em);
-  text-shadow:0 0 6px rgba(221,200,255,.95),0 0 22px rgba(150,90,255,.85),0 0 55px rgba(124,58,237,.6),0 0 110px rgba(124,58,237,.35)}
-body.karaoke #cur.intro .w{color:rgba(255,255,255,.25);text-shadow:none}
-body.karaoke{--accent:#9b6bff}
-
-/* ---------- tema "vetro": testo grigio maiuscolo a dimensioni miste su vetro scuro ---------- */
-body.glass{background:radial-gradient(ellipse 120% 90% at 35% 40%,#2b2c2e 0%,#17181a 50%,#070707 100%)}
-body.glass::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.10;mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-body.glass::after{content:"";position:fixed;inset:0;pointer-events:none;
-  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.035) 48%,transparent 62%),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
-body.glass{--accent:rgba(225,225,218,.85)}
-body.glass #prev,body.glass #next{display:none}
-body.glass #cur{font-size:clamp(30px,8.5vw,130px);text-transform:uppercase;font-weight:800;color:rgba(222,222,215,.7);
-  line-height:.93;letter-spacing:-.02em;gap:.04em .2em;align-items:baseline;max-width:82vw;
-  text-shadow:0 0 1px rgba(255,255,255,.25),0 0 18px rgba(255,255,255,.06)}
-body.glass #cur.intro{color:rgba(222,222,215,.35)}
-.sz1{font-size:.42em;letter-spacing:.02em}
+/* dimensioni miste delle parole */
+.sz1{font-size:.5em;letter-spacing:.02em}
 .sz2{font-size:.68em}
 .sz3{font-size:1em}
 .sz4{font-size:1.32em}
-body:not(.glass) .w{font-size:1em}
-
 
 /* ---------- modalità speaker: cornice, altoparlanti e disco disegnati davanti allo schermo ---------- */
+body.pop .kw,body.pop .kc{filter:none;transform:scale(.25);transition:opacity .2s ease-out,transform .5s cubic-bezier(.3,1.7,.5,1),text-shadow .6s}
+body.pop .kw.on{transform:none}
+body.pop .kc{transform:var(--rot) scale(.25)}
+body.pop .arc .kw.on .kc{transform:var(--rot)}
 #spk,#spkDisc,#spkTime{display:none}
 body.speaker #spk,body.speaker #spkDisc,body.speaker #spkTime{display:block}
-body.speaker{background:radial-gradient(ellipse 110% 90% at 40% 45%,#1d2420 0%,#0e1210 55%,#050606 100%)!important}
+/* sfondo vetro fumé, sempre */
+body{background:radial-gradient(ellipse 110% 90% at 40% 45%,#1d2420 0%,#0e1210 55%,#050606 100%)}
 body.speaker #meta{display:none}
 #stage,#kin{z-index:1}
 #spkDisc{position:fixed;z-index:0;left:calc(36% - 23vmin);top:calc(56% - 23vmin);width:46vmin;height:46vmin;border-radius:50%;
@@ -129,6 +109,8 @@ body.speaker #meta{display:none}
 /* controlli (compaiono al tocco) */
 #ctrl{position:fixed;top:calc(2vh + env(safe-area-inset-top));right:2vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;pointer-events:none}
 #ctrl.show{opacity:1;pointer-events:auto}
+#ctrl label{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:4px 8px 4px 10px;font-size:13px;color:var(--fg);cursor:pointer}
+#ctrl input[type=color]{width:26px;height:26px;border:0;padding:0;background:none;cursor:pointer}
 #ctrl button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--fg);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
 
 /* pannello impostazioni */
@@ -148,7 +130,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 #setupMsg{color:#ff8a7a}
 </style>
 </head>
-<body class="kinetic">
+<body class="kinetic speaker">
 
 <div id="stage">
   <div id="prev"></div>
@@ -170,9 +152,9 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 <div id="ctrl">
   <button id="bMinus" title="Testo più tardi (-0,1 s)">−</button>
   <button id="bPlus" title="Testo più presto (+0,1 s)">+</button>
-  <button id="bStyle" title="Cambia animazione">Stile</button>
-  <button id="bTheme" title="Cambia tema">Tema</button>
-  <button id="bSpk" title="Modalità speaker">Speaker</button>
+  <label title="Colore del testo">Testo <input type="color" id="cTxt" value="#f4f1ea"></label>
+  <label title="Colore dell'alone">Glow <input type="color" id="cGlow" value="#9b6bff"></label>
+  <button id="bStyle" title="Speaker / Pop">Stile: speaker</button>
   <button id="bFull" title="Schermo intero">⛶</button>
   <button id="bSetup" title="Impostazioni">⚙</button>
 </div>
@@ -194,7 +176,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
     <input id="dTitle" placeholder="Titolo">
   </div>
   <button id="btnDemo" class="ghost">Avvia (fai partire la canzone nello stesso momento)</button>
-  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + = testo più presto, − = più tardi (0,1 s), S = stile, T = tema, K = speaker.</p>
+  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + = testo più presto, − = più tardi (0,1 s), S = speaker/pop.</p>
 
   <p id="setupMsg" class="hint"></p>
   <button id="btnClose" class="link">Chiudi</button>
@@ -394,7 +376,6 @@ async function newSong() {
   lyrics = []; lineIdx = -2;
   const h = hashStr(state.id || state.title);
   style = STYLES[h % STYLES.length];
-  document.body.style.setProperty('--accent-song', 'hsl(' + (h % 360) + ' 95% 62%)');
   $('#metaTxt').textContent = state.title + ' — ' + state.artist;
   renderIntro(state.title);
   status('Cerco il testo…', true);
@@ -485,7 +466,7 @@ function renderKinetic(text, key, timed) {
     chars.forEach(c => {
       const w = charW(c.ch), th = ((acc + w / 2) - total / 2) / Rad; acc += w;
       const sp = document.createElement('span'); sp.className = 'kc'; sp.textContent = c.ch;
-      sp.style.transform = 'rotate(' + th.toFixed(4) + 'rad)';
+      sp.style.setProperty('--rot', 'rotate(' + th.toFixed(4) + 'rad)');
       c.ws.appendChild(sp);
     });
     rot = (r() - 0.5) * 40;
@@ -615,7 +596,7 @@ const THEMES = ['kinetic', 'karaoke', 'reveal', 'glass', 'nero'];
 const THEME_NAMES = { kinetic: 'cinetico', karaoke: 'karaoke viola', reveal: 'parola per parola', glass: 'vetro', nero: 'nero' };
 function currentTheme() { return THEMES.find(t => document.body.classList.contains(t)) || 'nero'; }
 function timedTheme() { const t = currentTheme(); return t === 'karaoke' || t === 'reveal' || t === 'kinetic'; }
-function setTheme(t) { if (!THEMES.includes(t)) t = 'kinetic'; THEMES.forEach(x => document.body.classList.remove(x)); document.body.classList.add(t); LS.set('theme3', t); $('#kin').innerHTML = ''; lineIdx = -2; }
+function setTheme(t) { t = 'kinetic'; THEMES.forEach(x => document.body.classList.remove(x)); document.body.classList.add(t); LS.set('theme3', t); $('#kin').innerHTML = ''; lineIdx = -2; }
 function nextTheme() { const t = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]; setTheme(t); status('Tema: ' + THEME_NAMES[t]); }
 let speakerOn = false, kickTimer = null;
 function kick() {
@@ -625,15 +606,24 @@ function kick() {
   kickTimer = setTimeout(() => document.querySelectorAll('#spk .woof').forEach(d => d.classList.remove('kick')), 110);
 }
 function setSpeaker(on, goFull) {
-  speakerOn = on; document.body.classList.toggle('speaker', on); LS.set('speaker', on ? '1' : '0');
+  speakerOn = on; document.body.classList.toggle('speaker', on); document.body.classList.toggle('pop', !on); LS.set('speaker', on ? '1' : '0');
+  $('#bStyle').textContent = 'Stile: ' + (on ? 'speaker' : 'pop');
   if (on && goFull && !document.fullscreenElement) toggleFull();
   if (currentTheme() === 'kinetic') { $('#kin').innerHTML = ''; lineIdx = -2; }
 }
 function nextStyle() { style = STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]; lineIdx = -2; status('Stile: ' + style.slice(2)); }
 
 /* ---------------- eventi ---------------- */
-setTheme(LS.get('theme3') || 'kinetic');
-setSpeaker(LS.get('speaker') === '1', false);
+setTheme('kinetic');
+setSpeaker(LS.get('speaker') !== '0', false);
+function setColors(txt, glow) {
+  document.documentElement.style.setProperty('--txt', txt); document.documentElement.style.setProperty('--glow', glow);
+  $('#cTxt').value = txt; $('#cGlow').value = glow; LS.set('cTxt', txt); LS.set('cGlow', glow);
+}
+setColors(LS.get('cTxt') || '#f4f1ea', LS.get('cGlow') || '#9b6bff');
+$('#cTxt').oninput = e => setColors(e.target.value, $('#cGlow').value);
+$('#cGlow').oninput = e => setColors($('#cTxt').value, e.target.value);
+['cTxt', 'cGlow'].forEach(id => { $('#' + id).onclick = e => e.stopPropagation(); $('#' + id).parentElement.onclick = e => e.stopPropagation(); });
 $('#ru').textContent = REDIRECT;
 addEventListener('resize', () => { if (currentTheme() === 'kinetic') { $('#kin').innerHTML = ''; lineIdx = -2; } });
 $('#cid').value = LS.get('cid') || '';
@@ -647,19 +637,15 @@ $('#bSetup').onclick = e => { e.stopPropagation(); showSetup(); };
 $('#bFull').onclick = e => { e.stopPropagation(); toggleFull(); };
 $('#bPlus').onclick = e => { e.stopPropagation(); nudge(100); };
 $('#bMinus').onclick = e => { e.stopPropagation(); nudge(-100); };
-$('#bSpk').onclick = e => { e.stopPropagation(); setSpeaker(!speakerOn, true); status(speakerOn ? 'Modalità speaker' : 'Speaker spento'); };
-$('#bTheme').onclick = e => { e.stopPropagation(); nextTheme(); };
-$('#bStyle').onclick = e => { e.stopPropagation(); nextStyle(); };
+$('#bStyle').onclick = e => { e.stopPropagation(); setSpeaker(!speakerOn, true); };
 $('#stage').addEventListener('click', () => { pokeCtrl(); requestWake(); });
 document.addEventListener('mousemove', pokeCtrl);
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === '+' || e.key === '=') nudge(100);
   else if (e.key === '-') nudge(-100);
-  else if (e.key === 's' || e.key === 'S') nextStyle();
+  else if (e.key === 's' || e.key === 'S') setSpeaker(!speakerOn, true);
   else if (e.key === 'f' || e.key === 'F') toggleFull();
-  else if (e.key === 't' || e.key === 'T') nextTheme();
-  else if (e.key === 'k' || e.key === 'K') setSpeaker(!speakerOn, true);
   else if (mode === 'demo' && e.key === ' ') { e.preventDefault(); setPos(nowMs()); state.playing = !state.playing; status(state.playing ? 'Play' : 'Pausa'); }
   else if (mode === 'demo' && e.key === 'ArrowRight') { setPos(nowMs() + 5000); lineIdx = -2; }
   else if (mode === 'demo' && e.key === 'ArrowLeft') { setPos(nowMs() - 5000); lineIdx = -2; }
