@@ -19,19 +19,30 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:"Helvetica Neu
 .w{display:inline-block;opacity:0;will-change:transform,opacity}
 
 /* stili di animazione (uno per canzone) */
-.s-rise .w{animation:rise .6s cubic-bezier(.2,.8,.2,1) forwards}
+.s-rise .w.on{animation:rise .6s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes rise{from{opacity:0;transform:translateY(.6em);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
-.s-pop .w{animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards}
+.s-pop .w.on{animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards}
 @keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
-.s-slide .w{animation:slide .5s ease-out forwards}
+.s-slide .w.on{animation:slide .5s ease-out forwards}
 @keyframes slide{from{opacity:0;transform:translateX(-.8em) skewX(-14deg)}to{opacity:1;transform:none}}
-.s-type .w{animation:type .01s steps(1) forwards}
+.s-type .w.on{animation:type .01s steps(1) forwards}
 @keyframes type{to{opacity:1}}
-.s-glow .w{animation:glow 1s ease-out forwards}
+.s-glow .w.on{animation:glow 1s ease-out forwards}
 @keyframes glow{0%{opacity:0;color:var(--accent);text-shadow:0 0 40px var(--accent)}100%{opacity:1;color:var(--fg);text-shadow:0 0 14px rgba(255,255,255,.18)}}
-.s-drop .w{animation:drop .55s cubic-bezier(.2,1.4,.4,1) forwards}
+.s-drop .w.on{animation:drop .55s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes drop{from{opacity:0;transform:translateY(-1em) rotate(-6deg)}to{opacity:1;transform:none}}
 
+
+
+/* ---------- tema karaoke viola: verso grigio, ogni parola si accende quando viene cantata ---------- */
+body.karaoke{background:#000}
+body.karaoke #prev{visibility:hidden}
+body.karaoke .w{animation:none!important;opacity:1;color:rgba(255,255,255,.17);
+  transition:color .18s ease-out,text-shadow .35s ease-out,transform .25s ease-out}
+body.karaoke .w.on{color:#fff;transform:translateY(-.02em);
+  text-shadow:0 0 6px rgba(221,200,255,.95),0 0 22px rgba(150,90,255,.85),0 0 55px rgba(124,58,237,.6),0 0 110px rgba(124,58,237,.35)}
+body.karaoke #cur.intro .w{color:rgba(255,255,255,.25);text-shadow:none}
+body.karaoke{--accent:#9b6bff}
 
 /* ---------- tema "vetro": testo grigio maiuscolo a dimensioni miste su vetro scuro ---------- */
 body.glass{background:radial-gradient(ellipse 120% 90% at 35% 40%,#2b2c2e 0%,#17181a 50%,#070707 100%)}
@@ -80,7 +91,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 #setupMsg{color:#ff8a7a}
 </style>
 </head>
-<body class="glass">
+<body class="karaoke">
 
 <div id="stage">
   <div id="prev"></div>
@@ -348,20 +359,31 @@ function sizeWords(words) {
   }
   return out;
 }
-function fillWords(el, text, spanMs) {
+function fillWords(el, text, spanMs, timed) {
   el.innerHTML = '';
   const words = text.split(/\s+/).filter(Boolean);
   const step = words.length ? Math.min(110, Math.max(25, (spanMs * 0.3) / words.length)) : 0;
   const sizes = sizeWords(words);
   words.forEach((w, k) => {
     const s = document.createElement('span');
-    s.className = 'w ' + sizes[k];
+    s.className = 'w ' + sizes[k] + (timed ? '' : ' on');
     s.textContent = w;
-    s.style.animationDelay = Math.round(k * step) + 'ms';
+    if (!timed) s.style.animationDelay = Math.round(k * step) + 'ms';
     el.appendChild(s);
   });
 }
+let wordEls = [], wordTimes = [];
+// LRCLIB dà il tempo di ogni verso, non di ogni parola: stimo quando viene detta ogni parola
+// dividendo il verso in sillabe (~260 ms l'una), senza sforare la durata del verso.
+function computeWordTimes(words, start, lineDur) {
+  const syl = words.map(w => Math.max(1, (w.toLowerCase().match(/[aeiouyàèéìíòóùú]+/g) || []).length));
+  const tot = syl.reduce((a, b) => a + b, 0);
+  const sung = Math.min(lineDur * 0.9, tot * 260);
+  let acc = 0;
+  return syl.map(n => { const t = start + (acc / tot) * sung; acc += n; return t; });
+}
 function renderIntro(text) {
+  wordEls = [];
   $('#prev').textContent = '';
   $('#next').textContent = lyrics[0] ? lyrics[0].text : '';
   const el = $('#cur');
@@ -376,7 +398,11 @@ function renderLine(i) {
   const end = L[i + 1] ? L[i + 1].t : (state.dur || L[i].t + 4000);
   const el = $('#cur');
   el.className = style;
-  fillWords(el, L[i].text || '♪', end - L[i].t);
+  const txt = L[i].text || '♪';
+  const tm = timedTheme();
+  fillWords(el, txt, end - L[i].t, tm);
+  if (tm) { wordEls = [...el.children]; wordTimes = computeWordTimes(txt.split(/\s+/).filter(Boolean), L[i].t, end - L[i].t); }
+  else wordEls = [];
 }
 function currentIndex(t) {
   let lo = 0, hi = lyrics.length - 1, ans = -1;
@@ -388,6 +414,10 @@ function tick() {
   if (lyrics.length) {
     const i = currentIndex(t + offset);
     if (i !== lineIdx) { lineIdx = i; renderLine(i); }
+    if (wordEls.length) {
+      const tw = t + offset - 200;      // le parole seguono la voce, il verso compare un attimo prima
+      for (let k = 0; k < wordEls.length; k++) wordEls[k].classList.toggle('on', tw >= wordTimes[k]);
+    }
   }
   $('#barFill').style.width = state.dur ? Math.min(100, (t / state.dur) * 100) + '%' : '0';
   requestAnimationFrame(tick);
@@ -414,12 +444,16 @@ function toggleFull() {
   else (d.exitFullscreen || d.webkitExitFullscreen).call(d);
 }
 function nudge(ms) { offset += ms; LS.set('offset2', String(offset)); lineIdx = -2; status('Anticipo testo: ' + (offset / 1000).toFixed(1) + ' s'); }
-function setTheme(t) { document.body.classList.toggle('glass', t === 'glass'); LS.set('theme', t); lineIdx = -2; }
-function nextTheme() { const t = document.body.classList.contains('glass') ? 'nero' : 'glass'; setTheme(t); status('Tema: ' + (t === 'glass' ? 'vetro' : 'nero')); }
+const THEMES = ['karaoke', 'reveal', 'glass', 'nero'];
+const THEME_NAMES = { karaoke: 'karaoke viola', reveal: 'parola per parola', glass: 'vetro', nero: 'nero' };
+function currentTheme() { return THEMES.find(t => document.body.classList.contains(t)) || 'nero'; }
+function timedTheme() { const t = currentTheme(); return t === 'karaoke' || t === 'reveal'; }
+function setTheme(t) { if (!THEMES.includes(t)) t = 'karaoke'; THEMES.forEach(x => document.body.classList.remove(x)); document.body.classList.add(t); LS.set('theme2', t); lineIdx = -2; }
+function nextTheme() { const t = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]; setTheme(t); status('Tema: ' + THEME_NAMES[t]); }
 function nextStyle() { style = STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]; lineIdx = -2; status('Stile: ' + style.slice(2)); }
 
 /* ---------------- eventi ---------------- */
-setTheme(LS.get('theme') || 'glass');
+setTheme(LS.get('theme2') || 'karaoke');
 $('#ru').textContent = REDIRECT;
 $('#cid').value = LS.get('cid') || '';
 $('#dArtist').value = LS.get('dArtist') || '';
