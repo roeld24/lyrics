@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#000000">
 <title>Lyric Display</title>
 <style>
-:root{--fg:#f4f1ea;--dim:rgba(244,241,234,.28);--accent:#ffd84d}
+:root{--fg:#f4f1ea;--dim:rgba(244,241,234,.28)}
+body{--accent:var(--accent-song,#ffd84d)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#000;color:var(--fg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 
@@ -30,6 +31,25 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:"Helvetica Neu
 @keyframes glow{0%{opacity:0;color:var(--accent);text-shadow:0 0 40px var(--accent)}100%{opacity:1;color:var(--fg);text-shadow:0 0 14px rgba(255,255,255,.18)}}
 .s-drop .w{animation:drop .55s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes drop{from{opacity:0;transform:translateY(-1em) rotate(-6deg)}to{opacity:1;transform:none}}
+
+
+/* ---------- tema "vetro": testo grigio maiuscolo a dimensioni miste su vetro scuro ---------- */
+body.glass{background:radial-gradient(ellipse 120% 90% at 35% 40%,#2b2c2e 0%,#17181a 50%,#070707 100%)}
+body.glass::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.10;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+body.glass::after{content:"";position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.035) 48%,transparent 62%),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+body.glass{--accent:rgba(225,225,218,.85)}
+body.glass #prev,body.glass #next{display:none}
+body.glass #cur{font-size:clamp(30px,8.5vw,130px);text-transform:uppercase;font-weight:800;color:rgba(222,222,215,.7);
+  line-height:.93;letter-spacing:-.02em;gap:.04em .2em;align-items:baseline;max-width:82vw;
+  text-shadow:0 0 1px rgba(255,255,255,.25),0 0 18px rgba(255,255,255,.06)}
+body.glass #cur.intro{color:rgba(222,222,215,.35)}
+.sz1{font-size:.42em;letter-spacing:.02em}
+.sz2{font-size:.68em}
+.sz3{font-size:1em}
+.sz4{font-size:1.32em}
+body:not(.glass) .w{font-size:1em}
 
 /* barra info in basso */
 #meta{position:fixed;left:0;right:0;bottom:0;padding:0 7vw calc(3vh + env(safe-area-inset-bottom));font-size:clamp(12px,1.6vw,18px);color:var(--dim);display:flex;flex-direction:column;gap:8px}
@@ -60,7 +80,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
 #setupMsg{color:#ff8a7a}
 </style>
 </head>
-<body>
+<body class="glass">
 
 <div id="stage">
   <div id="prev"></div>
@@ -74,6 +94,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
   <button id="bMinus" title="Testo più tardi (-0,1 s)">−</button>
   <button id="bPlus" title="Testo più presto (+0,1 s)">+</button>
   <button id="bStyle" title="Cambia animazione">Stile</button>
+  <button id="bTheme" title="Cambia tema">Tema</button>
   <button id="bFull" title="Schermo intero">⛶</button>
   <button id="bSetup" title="Impostazioni">⚙</button>
 </div>
@@ -95,7 +116,7 @@ code{background:#151515;border:1px solid #2a2a2a;padding:2px 6px;border-radius:6
     <input id="dTitle" placeholder="Titolo">
   </div>
   <button id="btnDemo" class="ghost">Avvia (fai partire la canzone nello stesso momento)</button>
-  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + = testo più presto, − = più tardi (0,1 s), S = stile.</p>
+  <p class="hint">In prova: Spazio = pausa, ← → = ±5 s, + = testo più presto, − = più tardi (0,1 s), S = stile, T = tema.</p>
 
   <p id="setupMsg" class="hint"></p>
   <button id="btnClose" class="link">Chiudi</button>
@@ -295,7 +316,7 @@ async function newSong() {
   lyrics = []; lineIdx = -2;
   const h = hashStr(state.id || state.title);
   style = STYLES[h % STYLES.length];
-  document.documentElement.style.setProperty('--accent', 'hsl(' + (h % 360) + ' 95% 62%)');
+  document.body.style.setProperty('--accent-song', 'hsl(' + (h % 360) + ' 95% 62%)');
   $('#metaTxt').textContent = state.title + ' — ' + state.artist;
   renderIntro(state.title);
   status('Cerco il testo…', true);
@@ -311,13 +332,30 @@ async function newSong() {
 }
 
 /* ---------------- rendering ---------------- */
+const SMALL = new Set(('a an the i im i\'m to of and or in on at my me you your it its is be we he she they so but for with from up out no not if this that '+
+  'il lo la le gli i un una e di da del della che non mi ti si ci per con su ma se tu io è al').split(' '));
+function sizeWords(words) {
+  const out = words.map((w, k) => {
+    const c = w.toLowerCase().replace(/[^\p{L}']/gu, '');
+    if (SMALL.has(c) || c.length <= 2) return 'sz1';
+    const h = hashStr(c + k);
+    if (c.length >= 7) return h % 3 === 0 ? 'sz4' : 'sz3';
+    return ['sz2', 'sz3', 'sz2', 'sz3', 'sz4'][h % 5];
+  });
+  if (out.length && !out.some(x => x === 'sz3' || x === 'sz4')) {
+    let best = 0; words.forEach((w, k) => { if (w.length > words[best].length) best = k; });
+    out[best] = 'sz4';
+  }
+  return out;
+}
 function fillWords(el, text, spanMs) {
   el.innerHTML = '';
   const words = text.split(/\s+/).filter(Boolean);
   const step = words.length ? Math.min(110, Math.max(25, (spanMs * 0.3) / words.length)) : 0;
+  const sizes = sizeWords(words);
   words.forEach((w, k) => {
     const s = document.createElement('span');
-    s.className = 'w';
+    s.className = 'w ' + sizes[k];
     s.textContent = w;
     s.style.animationDelay = Math.round(k * step) + 'ms';
     el.appendChild(s);
@@ -376,9 +414,12 @@ function toggleFull() {
   else (d.exitFullscreen || d.webkitExitFullscreen).call(d);
 }
 function nudge(ms) { offset += ms; LS.set('offset2', String(offset)); lineIdx = -2; status('Anticipo testo: ' + (offset / 1000).toFixed(1) + ' s'); }
+function setTheme(t) { document.body.classList.toggle('glass', t === 'glass'); LS.set('theme', t); lineIdx = -2; }
+function nextTheme() { const t = document.body.classList.contains('glass') ? 'nero' : 'glass'; setTheme(t); status('Tema: ' + (t === 'glass' ? 'vetro' : 'nero')); }
 function nextStyle() { style = STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]; lineIdx = -2; status('Stile: ' + style.slice(2)); }
 
 /* ---------------- eventi ---------------- */
+setTheme(LS.get('theme') || 'glass');
 $('#ru').textContent = REDIRECT;
 $('#cid').value = LS.get('cid') || '';
 $('#dArtist').value = LS.get('dArtist') || '';
@@ -391,6 +432,7 @@ $('#bSetup').onclick = e => { e.stopPropagation(); showSetup(); };
 $('#bFull').onclick = e => { e.stopPropagation(); toggleFull(); };
 $('#bPlus').onclick = e => { e.stopPropagation(); nudge(100); };
 $('#bMinus').onclick = e => { e.stopPropagation(); nudge(-100); };
+$('#bTheme').onclick = e => { e.stopPropagation(); nextTheme(); };
 $('#bStyle').onclick = e => { e.stopPropagation(); nextStyle(); };
 $('#stage').addEventListener('click', () => { pokeCtrl(); requestWake(); });
 document.addEventListener('mousemove', pokeCtrl);
@@ -400,6 +442,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === '-') nudge(-100);
   else if (e.key === 's' || e.key === 'S') nextStyle();
   else if (e.key === 'f' || e.key === 'F') toggleFull();
+  else if (e.key === 't' || e.key === 'T') nextTheme();
   else if (mode === 'demo' && e.key === ' ') { e.preventDefault(); setPos(nowMs()); state.playing = !state.playing; status(state.playing ? 'Play' : 'Pausa'); }
   else if (mode === 'demo' && e.key === 'ArrowRight') { setPos(nowMs() + 5000); lineIdx = -2; }
   else if (mode === 'demo' && e.key === 'ArrowLeft') { setPos(nowMs() - 5000); lineIdx = -2; }
