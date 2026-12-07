@@ -1,0 +1,14 @@
+{
+  "name": "Lyric Display",
+  "short_name": "Lyrics",
+  "description": "Testo sincronizzato a schermo intero per la musica che stai ascoltando",
+  "start_url": "./lyric-display.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0e1210",
+  "theme_color": "#0e1210",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
